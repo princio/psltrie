@@ -3,7 +3,7 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include "build_trie.h"
+#include "trie.h"
 
 #define CHAR_TO_INDEX(c) ((unsigned int)c - (unsigned int)'!')
  
@@ -127,25 +127,28 @@ struct SuffixSearchResult search(struct TrieNode *root, const char *key)
 }
 
 
-void _search(struct TrieNode *root, const char domain[]) {
+struct SuffixSearchResult trie_search(struct TrieNode *root, const char domain[], int print) {
     struct SuffixSearchResult found = search(root, domain);
 
-    printf("%80s\t", domain);
-    printf("%30s\t", found.tld ? found.tld->suffix->suffix : "--not found--");
-    printf("%30s\t", found.icann ? found.icann->suffix->suffix : "--not found--");
-    printf("%30s\n", found.private ? found.private->suffix->suffix : "--not found--");
+    if (print) {
+        printf("%80s\t", domain);
+        printf("%30s\t", found.tld ? found.tld->suffix->suffix : "--not found--");
+        printf("%30s\t", found.icann ? found.icann->suffix->suffix : "--not found--");
+        printf("%30s\n", found.private ? found.private->suffix->suffix : "--not found--");
+    }
+    
+    return found;
 }
 
-// Driver
-int main()
-{
+void trie_free(struct TrieNode *root);
+
+struct TrieNode* trie_load(const char* filepath) {
     int nsuffixes;
     Suffix *suffixes;
     
-    load_suffixes("iframe.csv", &suffixes, &nsuffixes);
+    parser("iframe.csv", &suffixes, &nsuffixes);
 
     char output[][32] = {"Not present in trie", "Present in trie"};
- 
  
     struct TrieNode *root = rootNode();
  
@@ -177,11 +180,11 @@ int main()
 
     char domain[100];
 
-    _search(root, "aps.la.ps.oa.blokko.co.uk2");
-    _search(root, "aps.la.ps.oa.blokko.3utilities.com");
-    _search(root, "aps.la.ps.oa.blokko.localzone.xyz");
-    _search(root, "aps.la.ps.oa.blokko.nl-ams-1.baremetal.scw.cloud");
-    _search(root, "aps.la.ps.oa.blokko.dh.bytemark.co.uk");
+    // _search(root, "aps.la.ps.oa.blokko.co.uk2");
+    // _search(root, "aps.la.ps.oa.blokko.3utilities.com");
+    // _search(root, "aps.la.ps.oa.blokko.localzone.xyz");
+    // _search(root, "aps.la.ps.oa.blokko.nl-ams-1.baremetal.scw.cloud");
+    // _search(root, "aps.la.ps.oa.blokko.dh.bytemark.co.uk");
  
-    return 0;
+    return root;
 }

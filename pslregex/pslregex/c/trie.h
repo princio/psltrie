@@ -1,5 +1,5 @@
 
-#include "parse_suffixes.h"
+#include "parser.h"
 
 #define ALPHABET_SIZE 484
 
@@ -25,3 +25,7 @@ struct SuffixSearchResult {
     struct TrieNode *icann;
     struct TrieNode *private;
 };
+
+struct SuffixSearchResult trie_search(struct TrieNode *root, const char domain[], int print);
+
+struct TrieNode* trie_load(const char* filepath);

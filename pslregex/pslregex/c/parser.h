@@ -1,9 +1,7 @@
 #include <stdlib.h>
 #include <stddef.h>
 
-#define MAX_SUFFIX_SIZE 100
-#define N_MAX_SUFFIXES 100000
-#define MAX_LABEL_SIZE 63
+#include "utils.h"
 
 // suffix               54
 // code                 10
@@ -87,8 +85,4 @@ typedef struct _Suffix
 } Suffix;
 
 
-int domain_invert(const char domain[], char inverted[]);
-
-void suffix_labels(Suffix **, char *labels);
-
-void load_suffixes(char*, Suffix **, int*);
+void parser(char*, Suffix **, int*);
