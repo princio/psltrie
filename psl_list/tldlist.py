@@ -1,13 +1,12 @@
 
-from dataclasses import dataclass, make_dataclass, fields
 from pathlib import Path
 from typing import Union
 import pandas as pd
 import requests
 from io import StringIO
 
-from psl_list.common import TLDLIST_COLUMNS, TLDLIST_FIELDS, ETLDType, Origin
-
+from .common import TLDLIST_COLUMNS, TLDLIST_FIELDS, ETLDType, Origin
+from .psl import ETLD
 TYPE_CONVERTER = {
     "gTLD": ETLDType.generic,
     "ccTLD": ETLDType.country_code,
@@ -50,8 +49,7 @@ class TLDLIST:
         
         return df
 
-    import psl_list.etld
-    def parse(self, etld: psl_list.etld.ETLD, force=False):
+    def parse(self, etld: ETLD, force=False):
         df = self.download(force)
 
         if df is None:

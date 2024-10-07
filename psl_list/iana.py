@@ -3,8 +3,8 @@ from pathlib import Path
 from typing import Union
 import pandas as pd
 
-from psl_list.common import IANA_COLUMNS, IANA_FIELDS, ETLDType,  Origin
-import psl_list.etld
+from .common import IANA_COLUMNS, IANA_FIELDS, ETLDType,  Origin
+from .etld import *
 
 IANA_COLUMNS = [
         ("type", ETLDType, "Type"),
@@ -48,7 +48,7 @@ class IANA:
         
         return df
     
-    def parse(self, etld: psl_list.etld.ETLD, force=False) -> Union[pd.DataFrame,None]:
+    def parse(self, etld: ETLD, force=False) -> Union[pd.DataFrame,None]:
 
         df = self.download(force)
 

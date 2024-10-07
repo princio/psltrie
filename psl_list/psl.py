@@ -1,12 +1,11 @@
 
-from dataclasses import make_dataclass
 from typing import List, Union
 import pandas as pd
 import requests
 import re
 
-from psl_list.common import PSL_COLUMNS, PSL_FIELDS, ETLDType,  Origin, PSLSection
-import psl_list.etld
+from .common import PSL_FIELDS, ETLDType,  Origin, PSLSection
+from .etld import ETLD
 
 class PSL:
     def __init__(self, dir) -> None:
@@ -33,7 +32,7 @@ class PSL:
 
         return lines
         
-    def parse(self, etld: psl_list.etld.ETLD, force=False):
+    def parse(self, etld: ETLD, force=False):
         lines = self.download(force)
 
         if lines is None:

@@ -1,5 +1,4 @@
 
-from typing import Union
 from dataclasses import make_dataclass
 import enum
 
