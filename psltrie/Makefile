@@ -94,6 +94,8 @@ TEST_BINARY := $(BINARY)_test_runner
 
 default: all
 
+all: prod
+
 # Help message
 help:
 	@echo "C Project Template"
@@ -210,11 +212,7 @@ valgrind2:
 
 # Compile tests and run the test binary
 tests:
-	@echo -en "$(BROWN)CC $(END_COLOR)";
-	$(CC) $(TESTDIR)/main.c -o $(BINDIR)/$(TEST_BINARY) $(DEBUG) $(CFLAGS) $(LIBS) $(TEST_LIBS)
-	@which ldconfig && ldconfig -C /tmp/ld.so.cache || true # caching the library linking
-	@echo -en "$(BROWN) Running tests: $(END_COLOR)";
-	./$(BINDIR)/$(TEST_BINARY)
+	@./$(TESTDIR)/run.sh
 
 
 # Rule for cleaning the project
