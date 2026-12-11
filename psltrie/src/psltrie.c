@@ -133,7 +133,7 @@ int pslt_domain_invert(PSLTDomain domain, PSLTDomain inverted) {
     return 0;
 }
 
-int _pslt_suffixes_parse(char filepath[PATH_MAX], PSLTSuffixes* suffixes) {
+int psltload_parse(char filepath[PATH_MAX], PSLTSuffixes* suffixes) {
     const size_t MAXFIELDSIZE = 500;
     const size_t MAXROWSIZE = PSLT_LIST_ROW_FIELDS_NUMBER * MAXFIELDSIZE;
 
@@ -212,7 +212,7 @@ int _pslt_suffixes_parse(char filepath[PATH_MAX], PSLTSuffixes* suffixes) {
     return 0;
 }
 
-PSLTNode* _trie_new_node(int abc_index, PSLTNode* parent) {
+PSLTNode* psltload_new_node(int abc_index, PSLTNode* parent) {
     PSLTNode* node;
  
     node = (PSLTNode*) calloc(1, sizeof(PSLTNode));
@@ -249,7 +249,7 @@ PSLTNode* _trie_new_node(int abc_index, PSLTNode* parent) {
     return node;
 }
  
-void _trie_insert(PSLTNode* root, PSLTSuffix* suffix) {
+void psltload_insert(PSLTNode* root, PSLTSuffix* suffix) {
     
     int level;
     int length = strlen(suffix->suffix);
@@ -271,7 +271,7 @@ void _trie_insert(PSLTNode* root, PSLTSuffix* suffix) {
         }
 
         if (!crawl->children[index]) {
-            crawl->children[index] = _trie_new_node(index, crawl);
+            crawl->children[index] = psltload_new_node(index, crawl);
             crawl->nbranches++;
         }
 
@@ -282,11 +282,11 @@ void _trie_insert(PSLTNode* root, PSLTSuffix* suffix) {
     crawl->suffix = suffix;
 }
 
-void _pslt_trie_compact_2(PSLTNode* crawl) {
+void psltload_compact(PSLTNode* crawl) {
     if (crawl->nchildren > 0) {
         for (size_t i = 0; i < PSLT_DOMAIN_ALPHABET_SIZE; i++) {
             if (crawl->children[i]) {
-                _pslt_trie_compact_2(crawl->children[i]);
+                psltload_compact(crawl->children[i]);
             }
         }
     }
@@ -342,8 +342,8 @@ void _pslt_trie_compact_2(PSLTNode* crawl) {
     }
 }
 
-int _pslt_trie_load_build(PSLTSuffixes suffixes, PSLTNode** root) {
-    *root = _trie_new_node(0, NULL);
+int psltload_build(PSLTSuffixes suffixes, PSLTNode** root) {
+    *root = psltload_new_node(0, NULL);
  
     for (size_t i = 0; i < suffixes.n; i++) {
         if (!suffixes._[i].is_ascii) {
@@ -352,11 +352,11 @@ int _pslt_trie_load_build(PSLTSuffixes suffixes, PSLTNode** root) {
         if (suffixes._[i].suffix[0] == '*') {
             LOG_TRACE("skipping asterisk", "");
         } else {
-            _trie_insert(*root, &suffixes._[i]);
+            psltload_insert(*root, &suffixes._[i]);
         }
     }
 
-    _pslt_trie_compact_2(*root);
+    psltload_compact(*root);
     
     return 0;
 }
@@ -371,14 +371,14 @@ PSLT* pslt_trie_load(char suffixlistpath[PATH_MAX]) {
 
     pslt = calloc(1, sizeof(PSLT));
 
-    error = _pslt_suffixes_parse(suffixlistpath, &pslt->suffixes);
+    error = psltload_parse(suffixlistpath, &pslt->suffixes);
 
     if (error) {
         LOG_ERROR("failed to open file '%s': %s", suffixlistpath, strerror(errno));
         return NULL;
     }
 
-    _pslt_trie_load_build(pslt->suffixes, &pslt->trie);
+    psltload_build(pslt->suffixes, &pslt->trie);
 
     if (pslt->trie == NULL) {
         LOG_ERROR("impossible to load the prefix trie.", "");
@@ -445,7 +445,7 @@ void pslt_trie_free(PSLT* pslt) {
     }
 }
 
-int _pslt_domain_suffixes_search_found(PSLTDomain inverted, PSLTNode* crawl, PSLTObject* obj) {
+int psltcrawl_found(PSLTDomain inverted, PSLTNode* crawl, PSLTObject* obj) {
     assert(crawl->suffix);
 
     int rcode;
@@ -469,7 +469,7 @@ int _pslt_domain_suffixes_search_found(PSLTDomain inverted, PSLTNode* crawl, PSL
     return rcode;
 }
 
-int _pslt_domain_suffixes_search(PSLT* pslt, PSLTObject* obj) {
+int psltcrawl_search(PSLT* pslt, PSLTObject* obj) {
     struct PSLTNode *crawl;
     PSLTDomain inverted;
     size_t cursor;
@@ -527,7 +527,7 @@ int _pslt_domain_suffixes_search(PSLT* pslt, PSLTObject* obj) {
 
         if (crawl->suffix) {
             LOG_TRACE("with suffix: '%s'", crawl->suffix->suffix);
-            suffixes_found += _pslt_domain_suffixes_search_found(inverted, crawl, obj);
+            suffixes_found += psltcrawl_found(inverted, crawl, obj);
         }
     }
     
@@ -541,7 +541,7 @@ int _pslt_domain_remove_suffixes(PSLT* pslt, PSLTObject* obj) {
     PSLTSuffix* prev;
 
     if (!obj->searched) {
-        _pslt_domain_suffixes_search(pslt, obj);
+        psltcrawl_search(pslt, obj);
     }
 
     prev = NULL;
@@ -571,7 +571,7 @@ int _pslt_domain_basedomain(PSLT* pslt, PSLTObject* object) {
     }
 
     if (!object->searched) {
-        _pslt_domain_suffixes_search(pslt, object);
+        psltcrawl_search(pslt, object);
     }
     
     PSLTSuffix* suffix;
@@ -672,7 +672,7 @@ int pslt_domain_run(PSLT* pslt, PSLTObject* obj) {
         obj->domain[i] = tolower(obj->domain[i]);
     }
 
-    suffixes_found = _pslt_domain_suffixes_search(pslt, obj);
+    suffixes_found = psltcrawl_search(pslt, obj);
     if (!suffixes_found) {
         strcpy(obj->basedomain, obj->domain);
         PSLT_FOR_GROUP(g) {
