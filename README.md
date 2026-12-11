@@ -95,7 +95,6 @@ library and the CSV output.
 ## Known limitations
 
 - **Wildcard rules** of the PSL (`*.ck`) are ignored.
-- **Punycode** top-level domains (`xn--p1ai`) are not recognised.
 - The trie takes about **330 MB** of memory.
 - `psl_list` can also read the IANA and tld-list.com lists, but both sites have
   changed and those two steps no longer work (December 2026). `psl.py` downloads
@@ -119,8 +118,8 @@ repository for publication.
 **What it did:** extracted this code and its history from my larger repository,
 leaving out data files, binaries and third-party code; wrote the commit messages
 from the diffs of my commits, which I reviewed; wrote the READMEs and the main
-LICENSE; tested the code and compared it with the libraries above; and made one
-small change to the suffix matching.
+LICENSE; tested the code and compared it with the libraries above; and made two
+small changes, to the suffix matching and to the punycode suffixes.
 
-**What it was not used for:** apart from that change, in this preparation it did
-not write or modify the code, and it did not fix the known limitations.
+**What it was not used for:** apart from those changes, in this preparation it did
+not write or modify the code, and it did not fix the limitations listed above.

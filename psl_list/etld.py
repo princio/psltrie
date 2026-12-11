@@ -2,6 +2,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Union
+import idna
 import pandas as pd
 
 from .common import *
@@ -42,6 +43,11 @@ class ETLD:
         pass
 
     def add(self, suffix: str, origin: Origin, fields: Union[TLDLIST_FIELDS, IANA_FIELDS, PSL_FIELDS]): # type: ignore
+        # DNS traffic carries the punycode form: 'рф' must be stored as 'xn--p1ai'
+        if not suffix.isascii():
+            suffix = idna.encode(suffix).decode()
+            pass
+
         suffix_found = self.suffixes.get(suffix)
         if suffix_found is None:
             suffix_found = Suffix(suffix, (suffix.count(".") + 1), None, None, None)
