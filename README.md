@@ -11,10 +11,9 @@ whoever controls it. It can invent a name, but not its suffix: it has to choose
 an existing one.
 
 ```
-kqxvbzjwpt.ddns.net
-└────────┘ └──────┘
-generable   existing
-            suffix
+kqxvbzjwpt.no-ip.co.uk
+└────────┘ └─────────┘
+generable   existing suffix
 ```
 
 The goal is to recognise these names, by studying the two parts separately:
@@ -23,42 +22,47 @@ The goal is to recognise these names, by studying the two parts separately:
 - **classification** considering only the generable part: LSTM models trained on
   the name without its suffix, and on the whole name for comparison.
 
+Other libraries, such as [libpsl](https://github.com/rockdaboot/libpsl) (C) and
+[tldextract](https://github.com/john-kurkowski/tldextract) (Python), find where
+the registered domain begins. psltrie returns every suffix, by type, and the name
+without each of them:
+
+```
+libpsl: 0.6 µs per name                       psltrie: 0.4 µs per name
+kqxvbzjwpt.no-ip.co.uk                        kqxvbzjwpt.no-ip.co.uk
+└────────────────────┘ registered domain      └────────────────────┘ bdn
+           └─────────┘ suffix                            └─────────┘ private
+                                                               └───┘ icann
+tldextract: 2.3 µs per name                                       └┘ tld
+kqxvbzjwpt.no-ip.co.uk                        └─────────────────┘    dn_tld
+└────────┘             domain                 └──────────────┘       dn_icann
+           └─────────┘ suffix                 └────────┘             dn_private
+                 └───┘ registry_suffix
+```
+
+Average time over one million names (Tranco, December 2026), on one core of an AMD
+Ryzen 7 7840HS.
+
+tldextract is shown with private suffixes enabled; its `registry_suffix` was added
+in April 2025, after psltrie was written.
+
 ## Example output
 
 A normal name, and one like those a DGA generates:
 
-| Output | Meaning | Used for | `www.bbc.co.uk` | `kqxvbzjwpt.ddns.net` |
+| Output | Meaning | Used for | `www.bbc.co.uk` | `kqxvbzjwpt.no-ip.co.uk` |
 |---|---|---|---|---|
-| `dn` | whole name | LSTM, for comparison | `www.bbc.co.uk` | `kqxvbzjwpt.ddns.net` |
-| `tld` | top-level domain | suffix analysis | `uk` | `net` |
-| `icann` | suffix run by a registry | suffix analysis | `co.uk` | – |
-| `private` | suffix run by a private organisation | suffix analysis | – | `ddns.net` |
-| `dn_tld` | name without the TLD | LSTM | `www.bbc.co` | `kqxvbzjwpt.ddns` |
-| `dn_icann` | name without the ICANN suffix | LSTM | `www.bbc` | `kqxvbzjwpt.ddns` |
+| `dn` | whole name | LSTM, for comparison | `www.bbc.co.uk` | `kqxvbzjwpt.no-ip.co.uk` |
+| `tld` | top-level domain | suffix analysis | `uk` | `uk` |
+| `icann` | suffix run by a registry | suffix analysis | `co.uk` | `co.uk` |
+| `private` | suffix run by a private organisation | suffix analysis | – | `no-ip.co.uk` |
+| `dn_tld` | name without the TLD | LSTM | `www.bbc.co` | `kqxvbzjwpt.no-ip.co` |
+| `dn_icann` | name without the ICANN suffix | LSTM | `www.bbc` | `kqxvbzjwpt.no-ip` |
 | `dn_private` | name without the private suffix | LSTM | `www.bbc` | `kqxvbzjwpt` |
-| `bdn` | registered domain | | `bbc.co.uk` | `kqxvbzjwpt.ddns.net` |
+| `bdn` | registered domain | | `bbc.co.uk` | `kqxvbzjwpt.no-ip.co.uk` |
 
 The suffixes come from the [Public Suffix List](https://publicsuffix.org/) (PSL).
 When a name has no suffix of a type, `dn_*` removes the next shorter one.
-
-## Compared with tldextract and libpsl
-
-[tldextract](https://github.com/john-kurkowski/tldextract) (Python) and
-[libpsl](https://github.com/rockdaboot/libpsl) (C) read the same list, but answer
-a different question: where the registered domain begins. This is what each one
-returns:
-
-| | `www.bbc.co.uk` | `foo.github.io` |
-|---|---|---|
-| **psltrie** | `tld=uk`<br>`icann=co.uk`<br>`private=`<br>`dn_tld=www.bbc.co`<br>`dn_icann=www.bbc`<br>`dn_private=www.bbc`<br>`bdn=bbc.co.uk` | `tld=io`<br>`icann=`<br>`private=github.io`<br>`dn_tld=foo.github`<br>`dn_icann=foo.github`<br>`dn_private=foo`<br>`bdn=foo.github.io` |
-| **tldextract** 5.4.0 | `subdomain=www`<br>`domain=bbc`<br>`suffix=co.uk`<br>`is_private=False`<br>`registry_suffix=co.uk` | `subdomain=`<br>`domain=foo`<br>`suffix=github.io`<br>`is_private=True`<br>`registry_suffix=io` |
-| **libpsl** 0.21.2 | `co.uk` (`psl_unregistrable_domain`)<br>`bbc.co.uk` (`psl_registrable_domain`) | `github.io` (`psl_unregistrable_domain`)<br>`foo.github.io` (`psl_registrable_domain`) |
-
-Only psltrie separates `uk` from `co.uk`, and returns the name at every level,
-ready to be used as model input. tldextract is shown with private suffixes
-enabled; its `registry_suffix` field was added in April 2025, after psltrie was
-written. For general use the other two are more complete: see the
-[known limitations](#known-limitations).
 
 ## How it evolved
 
@@ -93,28 +97,13 @@ every suffix becomes a prefix. A single walk of a trie then finds them all.
 
 ## Quick start
 
-Build the suffix list from the PSL:
-
 ```sh
-pip install pandas requests lxml
-python -c "
-from pathlib import Path
-import psl_list
-out = Path('out'); out.mkdir(exist_ok=True)
-etld = psl_list.etld.ETLD(out)
-psl_list.psl.PSL(out).parse(etld)
-etld.to_csv(out / 'psllist.csv')
-"
+docker build -t psltrie .
+docker run --rm psltrie test www.bbc.co.uk foo.github.io
 ```
 
-Build the tool and try it:
-
-```sh
-make -C psltrie prod
-psltrie/bin/binary_prod out/psllist.csv test www.bbc.co.uk foo.github.io
-```
-
-[`psltrie/README.md`](psltrie/README.md) describes the other commands, the
+See [`QUICKSTART.md`](QUICKSTART.md) to process a CSV file or to build it without
+Docker, and [`psltrie/README.md`](psltrie/README.md) for the other commands, the
 library and the CSV output.
 
 ## Known limitations
@@ -141,10 +130,10 @@ repository for publication.
 
 **What it did:** extracted this code and its history from my larger repository,
 leaving out data files, binaries and third-party code; wrote the commit messages
-from the diffs of my commits, which I reviewed; wrote the READMEs and the main
-LICENSE; tested the code and compared it with the libraries above; and made small
-changes, to the suffix matching, the punycode suffixes, the wildcard rules and some
-function names.
+from the diffs of my commits, which I reviewed; wrote the READMEs, the quick start
+guide, the tests, the Dockerfile and the main LICENSE; tested the code and compared
+it with the libraries above; and made small changes, to the suffix matching, the
+punycode suffixes, the wildcard rules, some function names and the Makefile.
 
 **What it was not used for:** apart from those changes, in this preparation it did
 not write or modify the code, and it did not fix the limitations listed above.
