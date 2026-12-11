@@ -263,6 +263,10 @@ void psltload_insert(PSLTNode* root, PSLTSuffix* suffix) {
     LOG_INFO("inserting [%s] suffix: '%s' [inv][%s]", suffix->is_ascii ? "ascii" : "utf8", suffix->suffix, inverted);
     
     for (level = 0; level < length; level++) {
+        if (inverted[level + 1] == '*' || inverted[level + 1] == '!') { // 'ck.*' and 'ck.!www' stop at 'ck'
+            break;
+        }
+
         index = CHAR_TO_INDEX(inverted[level]);
 
         if (index > PSLT_DOMAIN_ALPHABET_SIZE) {
@@ -279,6 +283,17 @@ void psltload_insert(PSLTNode* root, PSLTSuffix* suffix) {
         crawl = crawl->children[index];
     }
  
+    if (suffix->suffix[0] == '*') { // '*.ck': 'ck' is a wildcard
+        crawl->is_wildcard = 1;
+        return;
+    }
+    if (suffix->suffix[0] == '!') { // '!www.ck': 'ck' has the exception 'www.ck'
+        crawl->exceptions._ = realloc(crawl->exceptions._, (crawl->exceptions.n + 1) * sizeof(PSLTSuffix));
+        crawl->exceptions._[crawl->exceptions.n] = *suffix;
+        crawl->exceptions.n++;
+        return;
+    }
+
     crawl->suffix = suffix;
 }
 
@@ -349,11 +364,7 @@ int psltload_build(PSLTSuffixes suffixes, PSLTNode** root) {
         if (!suffixes._[i].is_ascii) {
             LOG_TRACE("is not ascii: %s\n", suffixes._[i].suffix);
         }
-        if (suffixes._[i].suffix[0] == '*') {
-            LOG_TRACE("skipping asterisk", "");
-        } else {
-            psltload_insert(*root, &suffixes._[i]);
-        }
+        psltload_insert(*root, &suffixes._[i]);
     }
 
     psltload_compact(*root);
@@ -432,6 +443,7 @@ void _pslt_free_trie(PSLTNode* crawl) {
             _pslt_free_trie(crawl->children[i]);
         }
     }
+    free(crawl->exceptions._);
     free(crawl);
 }
 
@@ -469,8 +481,43 @@ int psltcrawl_found(PSLTDomain inverted, PSLTNode* crawl, PSLTObject* obj) {
     return rcode;
 }
 
+// 'ck' is a wildcard: the suffix of 'a.foo.ck' is 'foo.ck'
+int psltcrawl_wildcard(PSLTNode* node, PSLTObject* obj) {
+    char* suffix;
+    int is_new;
+    PSLTSuffixGroup group;
+
+    suffix = &obj->domain[strlen(obj->domain) - strlen(node->suffix->suffix) - 1]; // the dot before 'ck'
+    while (suffix > obj->domain && suffix[-1] != '.') {
+        suffix--;
+    }
+
+    if (suffix == obj->domain) { // no label left before the suffix
+        return 0;
+    }
+    for (size_t i = 0; i < node->exceptions.n; i++) {
+        if (!strcmp(suffix, &node->exceptions._[i].suffix[1])) { // [1] skips the '!'
+            return 0;
+        }
+    }
+
+    group = node->suffix->group;
+    if (group == PSLT_GROUP_TLD) { // 'ck' is a TLD, 'foo.ck' is not
+        group = PSLT_GROUP_ICANN;
+    }
+
+    // 'foo.ck' is not in the trie: store it in the object
+    is_new = !obj->suffixes[group];
+    strcpy(obj->wildcard_suffix.suffix, suffix);
+    obj->wildcard_node.suffix = &obj->wildcard_suffix;
+    obj->suffixes[group] = &obj->wildcard_node;
+
+    return is_new;
+}
+
 int psltcrawl_search(PSLT* pslt, PSLTObject* obj) {
     struct PSLTNode *crawl;
+    struct PSLTNode *last; // the last suffix found
     PSLTDomain inverted;
     size_t cursor;
     int suffixes_found;
@@ -480,6 +527,7 @@ int psltcrawl_search(PSLT* pslt, PSLTObject* obj) {
     }
 
     crawl = pslt->trie;
+    last = NULL;
 
     pslt_domain_invert(obj->domain, inverted);
 
@@ -528,9 +576,17 @@ int psltcrawl_search(PSLT* pslt, PSLTObject* obj) {
         if (crawl->suffix) {
             LOG_TRACE("with suffix: '%s'", crawl->suffix->suffix);
             suffixes_found += psltcrawl_found(inverted, crawl, obj);
+            if (obj->suffixes[crawl->suffix->group] == crawl) {
+                last = crawl;
+            }
         }
     }
     
+    // the search is over: only now check the wildcard and its exceptions
+    if (last && last->is_wildcard) {
+        suffixes_found += psltcrawl_wildcard(last, obj);
+    }
+
     obj->searched = 1;
 
     return suffixes_found;

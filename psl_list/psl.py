@@ -93,6 +93,9 @@ class PSL:
             fields = PSL_FIELDS(ETLDType.generic, row["punycode"], PSLSection.from_string(row["section"]))
 
             etld.add(suffix, Origin.psl, fields)
+            if suffix.startswith('*.'): # '*.ck' implies 'ck'
+                etld.add(suffix[2:], Origin.psl, fields)
+                pass
             pass
 
 

@@ -106,6 +106,9 @@ typedef struct PSLTNode {
     PSLTSuffix inverted;
 
     void* compacted;
+
+    int is_wildcard; // 'ck', because of '*.ck'
+    PSLTSuffixes exceptions; // '!www.ck'
 } PSLTNode;
 
 typedef struct PSLT {
@@ -125,6 +128,8 @@ typedef struct PSLTObject {
 
     PSLTDomain suffixless[N_PSLTSUFFIXGROUP];
 
+    PSLTNode wildcard_node; // in 'suffixes' when a wildcard matches
+    PSLTSuffix wildcard_suffix;
 } PSLTObject;
 
 
