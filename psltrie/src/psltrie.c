@@ -452,9 +452,11 @@ int _pslt_domain_suffixes_search_found(PSLTDomain inverted, PSLTNode* crawl, PSL
     
     rcode = 0;
 
-    int const correspond = !strncmp(inverted, crawl->suffix->inverted, strlen(crawl->suffix->suffix));
+    size_t const suffix_len = strlen(crawl->suffix->inverted);
+    int const is_prefix = !strncmp(inverted, crawl->suffix->inverted, suffix_len);
+    int const is_endoflabel = is_prefix && inverted[suffix_len] == '.'; // 'it.go' must not match 'it.google.'
 
-    if (correspond) {
+    if (is_endoflabel) {
         if (obj->suffixes[crawl->suffix->group]) {
             LOG_WARN("suffix already set for group '%s': replacing '%s' with '%s'", PSLT_GROUP_STR[crawl->suffix->group], obj->suffixes[crawl->suffix->group]->suffix->suffix, crawl->suffix->suffix);
         } else {
