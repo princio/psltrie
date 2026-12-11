@@ -1,33 +1,47 @@
 # psltrie
 
-Breaks a domain name down by its suffixes: which ones it has, of which type, and
-what is left of the name without each of them.
+A C library and command-line tool that separates a domain name from its suffixes.
+I wrote it during my PhD on detecting malware that uses Domain Generation
+Algorithms (DGA).
 
-| Output | Meaning | `www.bbc.co.uk` | `foo.github.io` |
-|---|---|---|---|
-| `tld` | top-level domain | `uk` | `io` |
-| `icann` | suffix run by a registry | `co.uk` | – |
-| `private` | suffix run by a private organisation | – | `github.io` |
-| `dn_tld` | name without the TLD | `www.bbc.co` | `foo.github` |
-| `dn_icann` | name without the ICANN suffix | `www.bbc` | `foo.github` |
-| `dn_private` | name without the private suffix | `www.bbc` | `foo` |
-| `bdn` | registered domain | `bbc.co.uk` | `foo.github.io` |
+## What it is for
+
+A DGA makes malware contact a long series of generated domain names, to reach
+whoever controls it. It can invent a name, but not its suffix: it has to choose
+an existing one.
+
+```
+kqxvbzjwpt.ddns.net
+└────────┘ └──────┘
+generable   existing
+            suffix
+```
+
+The goal is to recognise these names, by studying the two parts separately:
+
+- **suffix analysis:** which suffixes malicious and normal traffic use;
+- **classification** considering only the generable part: LSTM models trained on
+  the name without its suffix, and on the whole name for comparison.
+
+## Example output
+
+A normal name, and one like those a DGA generates:
+
+| Output | Meaning | Used for | `www.bbc.co.uk` | `kqxvbzjwpt.ddns.net` |
+|---|---|---|---|---|
+| `dn` | whole name | LSTM, for comparison | `www.bbc.co.uk` | `kqxvbzjwpt.ddns.net` |
+| `tld` | top-level domain | suffix analysis | `uk` | `net` |
+| `icann` | suffix run by a registry | suffix analysis | `co.uk` | – |
+| `private` | suffix run by a private organisation | suffix analysis | – | `ddns.net` |
+| `dn_tld` | name without the TLD | LSTM | `www.bbc.co` | `kqxvbzjwpt.ddns` |
+| `dn_icann` | name without the ICANN suffix | LSTM | `www.bbc` | `kqxvbzjwpt.ddns` |
+| `dn_private` | name without the private suffix | LSTM | `www.bbc` | `kqxvbzjwpt` |
+| `bdn` | registered domain | | `bbc.co.uk` | `kqxvbzjwpt.ddns.net` |
 
 The suffixes come from the [Public Suffix List](https://publicsuffix.org/) (PSL).
 When a name has no suffix of a type, `dn_*` removes the next shorter one.
 
-## Why
-
-I wrote it during my PhD on detecting malware that uses Domain Generation
-Algorithms (DGA). A DGA can invent a name, but not its suffix: it has to choose
-an existing one. I wanted to study the two parts separately:
-
-- **suffix analysis:** which suffixes malicious and normal traffic use (`tld`,
-  `icann`, `private`);
-- **classification:** LSTM models fed with the whole name, or with the name
-  without a suffix (`dn_*`).
-
-### Compared with tldextract and libpsl
+## Compared with tldextract and libpsl
 
 [tldextract](https://github.com/john-kurkowski/tldextract) (Python) and
 [libpsl](https://github.com/rockdaboot/libpsl) (C) read the same list, but answer
@@ -46,6 +60,28 @@ enabled; its `registry_suffix` field was added in April 2025, after psltrie was
 written. For general use the other two are more complete: see the
 [known limitations](#known-limitations).
 
+## How it evolved
+
+The existing libraries I tried, such as publicsuffixlist and tldextract, did not
+return everything I needed, or were too slow. So I wrote my own, and made it
+faster step by step:
+
+1. **May 2023, Python:** regular expressions generated from the suffix list, and
+   dictionaries with one level per label.
+2. **July 2023, C:** still too slow, so I moved to a trie. Once a name is
+   reversed, all its suffixes lie on one path: a single walk finds them all,
+   however long the list is.
+3. **March 2024, `psltrie`:** rewritten as a library and a command-line tool for
+   CSV files, with a compacted trie. The Python part becomes `psl_list`, which
+   builds the suffix list.
+4. **December 2026:** punycode suffixes and the wildcard and exception rules of
+   the PSL, written with Claude (see [Use of AI](#use-of-ai)).
+
+It now processes about two million names per second on one core.
+
+The history comes from the larger repository of my PhD analysis pipeline,
+filtered to this code and without its data files.
+
 ## How it works
 
 Names are reversed label by label (`foo.github.io` → `io.github.foo`), so that
@@ -54,17 +90,6 @@ every suffix becomes a prefix. A single walk of a trie then finds them all.
 - [`psltrie/`](psltrie) (C): the trie, as a library and as a command-line tool
   for CSV files.
 - [`psl_list/`](psl_list) (Python): builds the suffix list it loads.
-
-## How it evolved
-
-1. **May 2023:** Python, with regular expressions and dictionaries (`pslregex`).
-2. **July 2023:** first trie in C, next to the Python code.
-3. **March 2024:** rewritten as `psltrie`, with a library, CSV processing and a
-   compacted trie; the Python part becomes `psl_list`.
-4. **October 2024:** domain name validation and error codes.
-
-The history comes from the larger repository of my PhD analysis pipeline,
-filtered to this code and without its data files.
 
 ## Quick start
 
