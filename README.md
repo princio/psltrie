@@ -59,7 +59,7 @@ A normal name, and one like those a DGA generates:
 | `dn_tld` | name without the TLD | LSTM | `www.bbc.co` | `kqxvbzjwpt.no-ip.co` |
 | `dn_icann` | name without the ICANN suffix | LSTM | `www.bbc` | `kqxvbzjwpt.no-ip` |
 | `dn_private` | name without the private suffix | LSTM | `www.bbc` | `kqxvbzjwpt` |
-| `bdn` | registered domain | | `bbc.co.uk` | `kqxvbzjwpt.no-ip.co.uk` |
+| `bdn` | registered domain: the longest suffix and the label before it | removing subdomains | `bbc.co.uk` | `kqxvbzjwpt.no-ip.co.uk` |
 
 The suffixes come from the [Public Suffix List](https://publicsuffix.org/) (PSL).
 When a name has no suffix of a type, `dn_*` removes the next shorter one.
